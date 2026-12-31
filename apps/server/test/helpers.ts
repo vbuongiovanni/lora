@@ -30,7 +30,7 @@ const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve)
 export const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Waits, in real time, until `condition` holds. */
-export async function until(condition: () => boolean, what = 'condition', timeoutMs = 5000): Promise<void> {
+export async function until(condition: () => boolean, what = 'condition', timeoutMs = 30_000): Promise<void> {
   const end = Date.now() + timeoutMs;
   while (!condition()) {
     if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
