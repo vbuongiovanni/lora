@@ -16,5 +16,14 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["packages/*/src", "packages/*/test", "packages/bots/bench", "packages/bots/cli"]
+  "include": [
+    "packages/*/src",
+    "packages/*/test",
+    "packages/*/scripts",
+    "packages/bots/bench",
+    "packages/bots/cli",
+    "apps/*/src",
+    "apps/*/test",
+    "apps/*/load"
+  ]
 }

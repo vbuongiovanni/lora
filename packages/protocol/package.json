@@ -1,0 +1,14 @@
+{
+  "name": "@lora/protocol",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "schema": "node scripts/print-schema.ts"
+  },
+  "dependencies": {
+    "@lora/rules": "0.0.0",
+    "zod": "^4.6.7"
+  }
+}

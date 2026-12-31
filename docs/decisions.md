@@ -20,6 +20,12 @@ Answers from vince on Dec 31, 2026. Where this file and the two requirement docs
 - Limits: turn 10 to 120 seconds, contract choice 30 to 300 seconds, takeover 1 to 30 minutes.
 - Contract names stay Serbian in both languages, with an English explanation.
 
+## Server choices made while building
+
+- A person who reconnects during their own turn gets at least 10 seconds (TR30), but at most three times per turn, so nobody can stall a game. Someone who leaves on purpose and returns keeps the time they had, and at least 10 seconds; if they leave again in the same turn, the computer plays at once and the 10 seconds are not given again.
+- A person can be in one unfinished game at a time. A game they left on purpose does not count, and they can still return to it.
+- One server allows 150 games in play and 1,000 connections, and 20 games and 40 connections per network address. All four are settings.
+
 ## Notes on the requirements
 
 - Some worked examples cannot arise in real play (in the Lora one, A has had 8 turns and C only 4). They are valid scoring cases, so they are tested directly against the scoring functions.
