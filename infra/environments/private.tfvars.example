@@ -1,0 +1,9 @@
+# Copy to staging.private.tfvars and production.private.tfvars, and fill in. Git ignores those.
+project_id        = "your-project-id"
+domain            = "staging.lora.example.org"
+alert_email       = "you@example.org"
+github_repository = "your-github-name/lora"
+# gh api repos/your-github-name/lora --jq '.id, .owner.id'
+github_repository_id       = "000000000"
+github_repository_owner_id = "0000000"
+# billing_account = "XXXXXX-XXXXXX-XXXXXX" # adds the budget alert

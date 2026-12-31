@@ -1,0 +1,27 @@
+# HTTPS for Lora (TR49). Changing this file means reloading Caddy, which closes every WebSocket,
+# so it is never part of a release (TR50).
+{
+	servers {
+		# No HTTP/3: only TCP ports 80 and 443 are open.
+		protocols h1 h2
+	}
+	# Caddy writes no access log. Its error messages would still carry the request, which can hold
+	# a join code (/j/CODE), so the request is removed from every message (TR35).
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request delete
+				resp_headers delete
+			}
+		}
+	}
+}
+
+{$LORA_DOMAIN} {
+	reverse_proxy lora:8080 {
+		# While a release replaces Lora, hold new requests for a moment instead of failing them.
+		lb_try_duration 10s
+		lb_try_interval 250ms
+	}
+}

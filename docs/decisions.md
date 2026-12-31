@@ -26,6 +26,12 @@ Answers from vince on Dec 31, 2026. Where this file and the two requirement docs
 - A person can be in one unfinished game at a time. A game they left on purpose does not count, and they can still return to it.
 - One server allows 150 games in play and 1,000 connections, and 20 games and 40 connections per network address. All four are settings.
 
+## Hosting choices
+
+- The database disk is `pd-balanced`, about $0.60 a month more than the cheapest. A 10 GB `pd-standard` disk sustains about 15 writes a second, and every move is a write.
+- One Google Cloud project per environment. Staging can be stopped when unused.
+- IPv4 only for now, which also keeps large IPv6 ranges from being used to guess join codes.
+
 ## Notes on the requirements
 
 - Some worked examples cannot arise in real play (in the Lora one, A has had 8 turns and C only 4). They are valid scoring cases, so they are tested directly against the scoring functions.

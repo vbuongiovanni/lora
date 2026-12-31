@@ -1,0 +1,46 @@
+# The Google Cloud server: data on the separate disk (TR54), and logs sent to Cloud Logging
+# (Docker keeps a local copy too, so `docker compose logs` still works).
+# `create_host_path: false` stops everything from starting if that disk is not mounted, instead of
+# quietly making an empty database on the boot disk.
+
+x-logging: &logging
+  driver: gcplogs
+  options:
+    cache-max-size: 10m
+    cache-max-file: "3"
+
+x-data: &data
+  type: bind
+  source: /mnt/disks/lora/data
+  target: /data
+  bind:
+    create_host_path: false
+
+services:
+  restore:
+    volumes: [*data]
+    logging: !override
+      <<: *logging
+  litestream:
+    volumes: [*data]
+    logging: !override
+      <<: *logging
+  lora:
+    volumes: [*data]
+    logging: !override
+      <<: *logging
+  caddy:
+    # Certificates live on the data disk, so that rebuilding the server does not request them again.
+    volumes:
+      - type: bind
+        source: /mnt/disks/lora/caddy
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/disks/lora/caddy-config
+        target: /config
+        bind:
+          create_host_path: false
+    logging: !override
+      <<: *logging

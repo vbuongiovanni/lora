@@ -1,0 +1,125 @@
+# TR45: a merge to main is built and released to staging. Production gets only an image that staging
+# has just run, unless "staging_stopped" is ticked. Production also needs a person:
+#   - either "Run workflow" on this page with "production" ticked,
+#   - or, where GitHub offers required reviewers (public repositories, or Enterprise), add them to
+#     the `production` environment and set the variable PRODUCTION_APPROVAL to `reviewers`.
+# Until Google Cloud is set up (infra/README.md), everything here is skipped with a notice.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      production:
+        description: Also release to production (running this is the approval)
+        type: boolean
+        default: false
+      staging_stopped:
+        description: Staging is stopped on purpose; release to production without it running this image
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  configured:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      staging: ${{ steps.look.outputs.staging }}
+      production: ${{ steps.look.outputs.production }}
+    steps:
+      - id: look
+        env:
+          STAGING: ${{ vars.STAGING_PROJECT_ID != '' && vars.STAGING_ZONE != '' && vars.STAGING_INSTANCE != '' && vars.STAGING_REPOSITORY != '' && vars.STAGING_DEPLOY_SA != '' && vars.STAGING_WIF_PROVIDER != '' }}
+          PRODUCTION: ${{ vars.PRODUCTION_PROJECT_ID != '' && vars.PRODUCTION_ZONE != '' && vars.PRODUCTION_INSTANCE != '' && vars.PRODUCTION_REPOSITORY != '' && vars.PRODUCTION_DEPLOY_SA != '' && vars.PRODUCTION_WIF_PROVIDER != '' }}
+        run: |
+          echo "staging=$STAGING" >>"$GITHUB_OUTPUT"
+          echo "production=$PRODUCTION" >>"$GITHUB_OUTPUT"
+          [[ $STAGING == true ]] || echo '::notice title=Staging skipped::The STAGING_ repository variables are not set. See infra/README.md.'
+          [[ $PRODUCTION == true ]] || echo '::notice title=Production skipped::The PRODUCTION_ repository variables are not set. See infra/README.md.'
+
+  image:
+    needs: [checks, configured]
+    if: needs.configured.outputs.staging == 'true' || needs.configured.outputs.production == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      sha256: ${{ steps.save.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Built once; staging and production receive this same image.
+      - run: docker build --platform linux/amd64 --provenance=false -t lora:build .
+      # The checksum travels as a job output, apart from the file, and is checked before loading.
+      - id: save
+        run: |
+          docker save lora:build | gzip >image.tar.gz
+          echo "sha256=$(sha256sum image.tar.gz | cut -d ' ' -f 1)" >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image
+          path: image.tar.gz
+          compression-level: 0
+          # An approval can stay open for 30 days. Where nobody is asked to approve, the run uses the
+          # image at once, and keeping it (about 90 MB) would fill a private repository's free storage.
+          retention-days: ${{ vars.PRODUCTION_APPROVAL == 'reviewers' && 30 || 3 }}
+
+  staging:
+    needs: [configured, image]
+    if: needs.configured.outputs.staging == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/release.yml
+    with:
+      environment: staging
+      prefix: STAGING
+      image_sha256: ${{ needs.image.outputs.sha256 }}
+
+  benchmarks:
+    needs: [configured]
+    if: >-
+      needs.configured.outputs.production == 'true' &&
+      (inputs.production || vars.PRODUCTION_APPROVAL == 'reviewers')
+    uses: ./.github/workflows/bench.yml
+
+  # Says why, when production was wanted but staging did not run the image (a stopped server).
+  held:
+    needs: [configured, staging]
+    if: >-
+      needs.configured.outputs.production == 'true' &&
+      (inputs.production || vars.PRODUCTION_APPROVAL == 'reviewers') &&
+      needs.staging.outputs.released != 'true' && !inputs.staging_stopped
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          ASKED: ${{ inputs.production }}
+        run: |
+          message='Staging did not run this image. Start staging and run again, or tick staging_stopped.'
+          if [[ $ASKED == true ]]; then echo "::error title=Production not released::$message"; exit 1; fi
+          echo "::warning title=Production not released::$message"
+
+  production:
+    # Only after staging has succeeded, and has run this image (or staging_stopped is ticked).
+    needs: [configured, image, staging, benchmarks]
+    if: >-
+      needs.configured.outputs.production == 'true' &&
+      (inputs.production || vars.PRODUCTION_APPROVAL == 'reviewers') &&
+      (needs.staging.outputs.released == 'true' || inputs.staging_stopped)
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/release.yml
+    with:
+      environment: production
+      prefix: PRODUCTION
+      image_sha256: ${{ needs.image.outputs.sha256 }}

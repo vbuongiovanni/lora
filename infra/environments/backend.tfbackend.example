@@ -1,0 +1,3 @@
+# Copy to staging.tfbackend and production.tfbackend, and fill in. Git ignores those.
+bucket = "your-project-id-tfstate"
+prefix = "lora/staging" # lora/production for production

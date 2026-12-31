@@ -1,0 +1,39 @@
+# Updates once a month, gathered into one pull request for everything. The tests run on it as on any
+# other; images and actions stay pinned by digest or commit.
+version: 2
+
+multi-ecosystem-groups:
+  monthly:
+    schedule:
+      interval: monthly
+
+updates:
+  # The Node base image in the Dockerfile. A new major of Node is a decision, not an update.
+  - package-ecosystem: docker
+    directory: /
+    patterns: ['*']
+    multi-ecosystem-group: monthly
+    ignore:
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+
+  # Caddy and Litestream.
+  - package-ecosystem: docker-compose
+    directory: /infra/stack
+    patterns: ['*']
+    multi-ecosystem-group: monthly
+
+  - package-ecosystem: github-actions
+    directory: /
+    patterns: ['*']
+    multi-ecosystem-group: monthly
+
+  - package-ecosystem: npm
+    directory: /
+    patterns: ['*']
+    multi-ecosystem-group: monthly
+
+  - package-ecosystem: terraform
+    directory: /infra
+    patterns: ['*']
+    multi-ecosystem-group: monthly

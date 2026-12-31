@@ -1,0 +1,10 @@
+# An allow-list: nothing is sent to the build unless a line below lets it in. Source folders let in
+# TypeScript files only, so nothing else left in them can reach the image.
+**
+!package.json
+!package-lock.json
+!packages/*/package.json
+!packages/*/src/**/*.ts
+!apps/server/package.json
+!apps/server/src/**/*.ts
+!infra/image/*.sh

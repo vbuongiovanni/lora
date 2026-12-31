@@ -1,0 +1,143 @@
+# Caddy, Lora and Litestream (TR42, TR47, TR49, TR50, TR55).
+# compose.gcp.yaml adds what is particular to the Google Cloud server.
+# Run it through ../server/compose.sh, which supplies the settings.
+name: lora
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+x-litestream: &litestream
+  image: litestream/litestream:0.5.21@sha256:6b1f965e3f8d6bc6b8b6664f956526b340e10b5f7ae04dc2b51c9cbce097d1a1
+  environment:
+    LITESTREAM_REPLICA_URL: ${LITESTREAM_REPLICA_URL:?}
+    LITESTREAM_SYNC_INTERVAL: ${LITESTREAM_SYNC_INTERVAL:-1s}
+    LITESTREAM_CHECKPOINT_INTERVAL: ${LITESTREAM_CHECKPOINT_INTERVAL:-1m}
+    GOMEMLIMIT: 200MiB
+  volumes:
+    - lora-data:/data
+    - ./litestream.yml:/etc/litestream.yml:ro
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 256m
+  logging: *logging
+
+services:
+  # Runs before anything else starts. With no database but a backup, as on a new or replaced disk,
+  # it restores first, so that an empty database never takes the place of the backup.
+  restore:
+    <<: *litestream
+    restart: "no"
+    user: "0:0"
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    entrypoint: ["/bin/sh", "/etc/lora/restore.sh"]
+    volumes:
+      - lora-data:/data
+      - ./litestream.yml:/etc/litestream.yml:ro
+      - ./restore.sh:/etc/lora/restore.sh:ro
+    networks: [backup]
+
+  litestream:
+    <<: *litestream
+    restart: unless-stopped
+    labels:
+      # Set by compose.sh, so that a changed litestream.yml replaces this container.
+      lora.config-checksum: ${LITESTREAM_CONFIG_CHECKSUM:-}
+    user: "1000:1000"
+    command: ["replicate"]
+    # Time for the last changes to reach the backup.
+    stop_grace_period: 45s
+    depends_on:
+      restore:
+        condition: service_completed_successfully
+    networks: [backup]
+
+  lora:
+    image: ${LORA_IMAGE:?no release yet}
+    restart: unless-stopped
+    init: true
+    user: "1000:1000"
+    environment:
+      PORT: "8080"
+      DATA_DIR: /data
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?}
+      TRUSTED_PROXY: ${LORA_PROXY_IP:-172.30.11.2}
+      MIN_APP_VERSION: ${MIN_APP_VERSION:-0.0.0}
+      APP_STORE_URL: ${APP_STORE_URL:-}
+      PLAY_STORE_URL: ${PLAY_STORE_URL:-}
+      NODE_OPTIONS: --max-old-space-size=768
+    volumes:
+      - lora-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 200
+    # The server gives itself 5 seconds to stop (stop.ts).
+    stop_grace_period: 15s
+    # Also the stopping order: Lora stops before Litestream makes its last copy.
+    depends_on:
+      restore:
+        condition: service_completed_successfully
+      litestream:
+        condition: service_started
+    # No route to the internet, and so none to Google's metadata server either.
+    networks: [app]
+    logging: *logging
+
+  caddy:
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    restart: unless-stopped
+    environment:
+      LORA_DOMAIN: ${LORA_DOMAIN:?}
+    ports:
+      - "${LORA_BIND:-0.0.0.0}:${LORA_HTTP_PORT:-80}:80"
+      - "${LORA_BIND:-0.0.0.0}:${LORA_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+    stop_grace_period: 10s
+    networks:
+      edge:
+      app:
+        ipv4_address: ${LORA_PROXY_IP:-172.30.11.2}
+    logging: *logging
+
+networks:
+  # Caddy's way in and out: players, and the certificate authority.
+  edge:
+    ipam:
+      config:
+        - subnet: ${LORA_EDGE_SUBNET:-172.30.10.0/24}
+  # Caddy to Lora. Caddy's address here is fixed, because it is the one Lora trusts.
+  app:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${LORA_APP_SUBNET:-172.30.11.0/24}
+          # Automatic addresses come from the upper half, so they never take Caddy's.
+          ip_range: ${LORA_APP_RANGE:-172.30.11.128/25}
+  backup:
+    ipam:
+      config:
+        - subnet: ${LORA_BACKUP_SUBNET:-172.30.12.0/24}
+
+volumes:
+  lora-data:
+  caddy-data:
+  caddy-config:

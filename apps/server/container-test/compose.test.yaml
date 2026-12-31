@@ -1,0 +1,22 @@
+# Over ../../../infra/stack/compose.yaml, in place of compose.gcp.yaml: a folder volume stands in
+# for the Cloud Storage bucket, and memory is limited for a shared Docker.
+
+services:
+  restore:
+    volumes:
+      - replica:/replica
+    mem_limit: 128m
+  litestream:
+    volumes:
+      - replica:/replica
+    mem_limit: 128m
+  lora:
+    mem_limit: 512m
+    environment:
+      # Only the memory measurement raises this: all its players share one address.
+      MAX_LIVE_GAMES_PER_ADDRESS: ${LORA_TEST_GAMES_PER_ADDRESS:-20}
+  caddy:
+    mem_limit: 128m
+
+volumes:
+  replica:
