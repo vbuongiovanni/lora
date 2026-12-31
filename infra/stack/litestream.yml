@@ -1,0 +1,17 @@
+# Copies the database to the backup as it changes, and keeps 7 days of history (TR47).
+# The server already uses WAL and a 5 second busy_timeout, which is what Litestream needs.
+logging:
+  level: info
+  type: json
+
+snapshot:
+  interval: 24h
+  retention: 168h
+
+dbs:
+  - path: /data/lora.db
+    busy-timeout: 5s
+    checkpoint-interval: ${LITESTREAM_CHECKPOINT_INTERVAL}
+    replica:
+      url: ${LITESTREAM_REPLICA_URL}
+      sync-interval: ${LITESTREAM_SYNC_INTERVAL}

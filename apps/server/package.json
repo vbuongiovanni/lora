@@ -1,0 +1,20 @@
+{
+  "name": "@lora/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "load": "node load/run.ts"
+  },
+  "dependencies": {
+    "@lora/bots": "0.0.0",
+    "@lora/protocol": "0.0.0",
+    "@lora/rules": "0.0.0",
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}

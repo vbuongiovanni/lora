@@ -6,13 +6,17 @@
     "node": ">=24.5"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
     "test": "vitest run",
+    "test:containers": "tsc --noEmit -p apps/server/container-test && node apps/server/container-test/run.ts",
     "typecheck": "tsc --noEmit",
     "play": "node packages/bots/cli/play.ts",
-    "bench": "node packages/bots/bench/run.ts"
+    "bench": "node packages/bots/bench/run.ts",
+    "start": "node apps/server/src/main.ts",
+    "load": "node apps/server/load/run.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
